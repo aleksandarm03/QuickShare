@@ -102,7 +102,11 @@ function render(item: TransferItem): void {
   if (item.state === "error") note.textContent = "Interrupted. Send it again.";
   if (item.state === "complete") {
     note.textContent = `${verb}, ${formatSize(item.size)}`;
-    if (item.file) row.append(saveActions(item.file));
+    if (item.file) {
+      row.append(saveActions(item.file));
+      received.push(item.file);
+      $("all").hidden = received.length < 2;
+    }
   }
 }
 
@@ -110,21 +114,41 @@ function saveActions(file: File): HTMLElement {
   const actions = document.createElement("div");
   actions.className = "actions";
 
-  const save = document.createElement("a");
-  save.textContent = "Download";
-  save.href = URL.createObjectURL(file);
-  save.download = file.name;
-  actions.append(save);
-
-  // On phones this opens the share sheet, so a photo can go straight to the gallery.
-  if (navigator.canShare?.({ files: [file] })) {
+  if (canShare([file])) {
     const share = document.createElement("button");
-    share.textContent = "Save or share";
-    share.onclick = () => navigator.share({ files: [file] }).catch(() => {});
+    share.textContent = "Save";
+    share.onclick = () => shareFiles([file]);
     actions.append(share);
+  } else {
+    actions.append(downloadLink(file));
   }
   return actions;
 }
+
+// On phones the share sheet is how a photo gets into the gallery. Desktop
+// browsers may support it too, but there a plain download is what people expect.
+function canShare(files: File[]): boolean {
+  return matchMedia("(pointer: coarse)").matches && !!navigator.canShare?.({ files });
+}
+
+function shareFiles(files: File[]): void {
+  navigator.share({ files }).catch(() => {});
+}
+
+function downloadLink(file: File): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.textContent = "Download";
+  link.href = URL.createObjectURL(file);
+  link.download = file.name;
+  return link;
+}
+
+const received: File[] = [];
+
+$("all").onclick = () => {
+  if (canShare(received)) return shareFiles(received);
+  for (const file of received) downloadLink(file).click();
+};
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
