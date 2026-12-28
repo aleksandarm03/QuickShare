@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local development. An empty value allows any origin.
+ALLOWED_ORIGINS=""

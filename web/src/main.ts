@@ -1,0 +1,141 @@
+import { renderSVG } from "uqr";
+import { Connection, type Status } from "./connection";
+import { isSecret, newSecret, openSession } from "./crypto";
+import "./style.css";
+import { Transfer, type TransferItem } from "./transfer";
+
+const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+const TEXT: Record<Status, string> = {
+  waiting: "Waiting for your other device",
+  connecting: "Connecting your devices",
+  connected: "Connected",
+  relayed: "Connected through the server, encrypted",
+  full: "This code is already used by two devices. Open the site again to get a new one.",
+  failed: "Couldn’t connect. Refresh the page to try again.",
+};
+
+let transfer: Transfer | undefined;
+
+async function main(): Promise<void> {
+  if (!window.isSecureContext) {
+    $("status").textContent = "Open this site over HTTPS to use it.";
+    return;
+  }
+
+  const fromLink = location.hash.slice(1);
+  const joined = isSecret(fromLink);
+  const secret = joined ? fromLink : newSecret();
+  const session = await openSession(secret);
+
+  if (!joined) {
+    const link = `${location.origin}${location.pathname}#${secret}`;
+    $("qr").innerHTML = renderSVG(link, { border: 2 });
+    $("copy").onclick = async () => {
+      await navigator.clipboard.writeText(link);
+      $("copy").textContent = "Link copied";
+      setTimeout(() => ($("copy").textContent = "Copy link"), 2000);
+    };
+  }
+
+  const connection = new Connection(session);
+  connection.onstatus = (status) => {
+    document.body.dataset.status = status;
+    $("status").textContent = TEXT[status];
+    $("pair").hidden = joined || status !== "waiting";
+    const ready = status === "connected" || status === "relayed";
+    $("send").hidden = !ready;
+    if (!ready) transfer = undefined;
+  };
+  connection.onchannel = (channel, initiator) => {
+    transfer = new Transfer(channel, session.key, initiator);
+    transfer.onupdate = render;
+  };
+  connection.start();
+
+  addEventListener("pagehide", () => connection.close());
+  addEventListener("pageshow", (event) => event.persisted && location.reload());
+  addEventListener("hashchange", () => location.reload());
+  addEventListener("beforeunload", (event) => {
+    if ([...rows.keys()].some((item) => item.state === "active")) event.preventDefault();
+  });
+}
+
+$<HTMLInputElement>("files").onchange = (event) => {
+  const input = event.target as HTMLInputElement;
+  transfer?.send([...(input.files ?? [])]);
+  input.value = "";
+};
+addEventListener("dragover", (event) => event.preventDefault());
+addEventListener("drop", (event) => {
+  event.preventDefault();
+  transfer?.send([...(event.dataTransfer?.files ?? [])]);
+});
+
+const rows = new Map<TransferItem, { bar: HTMLProgressElement; note: HTMLElement; row: HTMLElement }>();
+
+function render(item: TransferItem): void {
+  let view = rows.get(item);
+  if (!view) {
+    const row = document.createElement("li");
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = item.name;
+    const note = document.createElement("span");
+    note.className = "note";
+    const bar = document.createElement("progress");
+    bar.setAttribute("aria-label", item.name);
+    row.append(name, note, bar);
+    $("list").prepend(row);
+    view = { row, note, bar };
+    rows.set(item, view);
+  }
+
+  const { row, note, bar } = view;
+  row.dataset.state = item.state;
+  bar.max = item.size || 1;
+  bar.value = item.done;
+  bar.hidden = item.state !== "active";
+
+  const verb = item.direction === "in" ? "Received" : "Sent";
+  if (item.state === "active") note.textContent = `${formatSize(item.done)} of ${formatSize(item.size)}`;
+  if (item.state === "error") note.textContent = "Interrupted. Send it again.";
+  if (item.state === "complete") {
+    note.textContent = `${verb}, ${formatSize(item.size)}`;
+    if (item.file) row.append(saveActions(item.file));
+  }
+}
+
+function saveActions(file: File): HTMLElement {
+  const actions = document.createElement("div");
+  actions.className = "actions";
+
+  const save = document.createElement("a");
+  save.textContent = "Download";
+  save.href = URL.createObjectURL(file);
+  save.download = file.name;
+  actions.append(save);
+
+  // On phones this opens the share sheet, so a photo can go straight to the gallery.
+  if (navigator.canShare?.({ files: [file] })) {
+    const share = document.createElement("button");
+    share.textContent = "Save or share";
+    share.onclick = () => navigator.share({ files: [file] }).catch(() => {});
+    actions.append(share);
+  }
+  return actions;
+}
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const units = ["KB", "MB", "GB"];
+  let value = bytes / 1024;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit++;
+  }
+  return `${value.toLocaleString("en", { maximumFractionDigits: 1 })} ${units[unit]}`;
+}
+
+void main();

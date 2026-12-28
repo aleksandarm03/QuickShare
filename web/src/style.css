@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ffffff, #141517);
+  --text: light-dark(#1b1c1e, #ececee);
+  --muted: light-dark(#5f6368, #a4a7ac);
+  --line: light-dark(#dcdee1, #35373b);
+  --soft: light-dark(#f6f7f8, #1d1f22);
+  --accent: light-dark(#1f5fd1, #7eaaff);
+  --ok: light-dark(#177245, #6fcf97);
+  --error: light-dark(#b3261e, #ff9d8f);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.55 system-ui, sans-serif; }
+header { padding: 0.875rem 1.25rem; border-bottom: 1px solid var(--line); }
+.brand { color: var(--text); font-weight: 700; font-size: 1.125rem; text-decoration: none; }
+main { width: min(100% - 2.5rem, 28rem); margin-inline: auto; padding-block: 2.5rem 3rem; }
+h1 { margin: 0; font-size: 1.625rem; line-height: 1.25; }
+h2 { margin: 0 0 0.5rem; font-size: 1rem; }
+p { margin: 0 0 1rem; }
+.lead { margin-top: 0.5rem; color: var(--muted); }
+
+.box { margin-top: 1.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 8px; text-align: center; }
+#status { margin: 0; font-weight: 600; }
+:is([data-status="connected"], [data-status="relayed"]) #status { color: var(--ok); }
+:is([data-status="failed"], [data-status="full"]) #status { color: var(--error); }
+.box section { margin-top: 1.25rem; }
+.box section p { margin: 0.75rem 0; color: var(--muted); font-size: 0.9375rem; }
+
+#qr { width: min(100%, 15rem); margin-inline: auto; background: #fff; border-radius: 4px; overflow: hidden; }
+#qr svg { display: block; width: 100%; height: auto; }
+
+button, .actions a {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+  color: var(--text); font: inherit; font-size: 0.9375rem; text-decoration: none; cursor: pointer;
+}
+:is(button, .actions a):hover { background: var(--soft); }
+:is(button, a, summary):focus-visible, .pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.pick { display: grid; padding: 2rem 1rem; border: 1px dashed var(--muted); border-radius: 6px; background: var(--soft); cursor: pointer; }
+.pick input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pick strong { color: var(--accent); }
+.pick span { color: var(--muted); font-size: 0.9375rem; }
+
+#list { margin: 0; padding: 0; list-style: none; text-align: left; }
+#list li { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.note { color: var(--muted); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+[data-state="error"] .note { color: var(--error); }
+progress { display: block; width: 100%; height: 4px; margin-top: 0.5rem; accent-color: var(--accent); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+
+.help { margin-top: 2.5rem; }
+details { border-bottom: 1px solid var(--line); }
+summary { padding: 0.75rem 0; cursor: pointer; }
+details p { color: var(--muted); font-size: 0.9375rem; }

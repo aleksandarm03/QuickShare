@@ -1,0 +1,19 @@
+{
+  "name": "quickshare",
+  "engines": { "node": ">=22" },
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "web",
+    "server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n sajt,server \"npm run dev -w web\" \"npm run dev -w server\"",
+    "check": "npm run check -w web && npm run check -w server",
+    "build": "npm run build -w web",
+    "deploy:server": "npm run deploy -w server"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

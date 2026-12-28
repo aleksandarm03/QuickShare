@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="Send photos and files between your phone and computer from the browser." />
+    <title>QuickShare</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f5fd1'/%3E%3Cpath d='M9 12h13l-4-4M23 20H10l4 4' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./">QuickShare</a>
+    </header>
+
+    <main>
+      <h1>Send files between your phone and computer</h1>
+      <p class="lead">No app or account needed.</p>
+
+      <div class="box">
+        <p id="status" role="status">Loading</p>
+
+        <section id="pair" hidden>
+          <div id="qr" role="img" aria-label="QR code for connecting your other device"></div>
+          <p>Scan the code with your other device’s camera.</p>
+          <button id="copy">Copy link</button>
+        </section>
+
+        <section id="send" hidden>
+          <label class="pick">
+            <input id="files" type="file" multiple />
+            <strong>Choose files</strong>
+            <span>or drop them on this page</span>
+          </label>
+          <p>Keep this page open on both devices until the transfer finishes.</p>
+        </section>
+
+        <ul id="list"></ul>
+      </div>
+
+      <section class="help">
+        <h2>Help</h2>
+        <details>
+          <summary>Are my files private?</summary>
+          <p>Files are encrypted in your browser. They go straight to the other device when possible, and otherwise through our server, which can’t read or keep them. Anyone with your code or link can connect, so don’t share it.</p>
+        </details>
+        <details>
+          <summary>Do both devices need the same Wi-Fi?</summary>
+          <p>No, they only need internet access. On mobile data, transfers may count against your data plan.</p>
+        </details>
+        <details>
+          <summary>How large can a file be?</summary>
+          <p>There is no fixed limit, but very large files can fail on phones.</p>
+        </details>
+      </section>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
