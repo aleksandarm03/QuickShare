@@ -1,7 +1,7 @@
 import { fromBytes, seal, toBytes, unseal, type Bytes, type Session } from "./crypto";
 import { RelayChannel, type Channel } from "./relay";
 
-export type Status = "waiting" | "connecting" | "connected" | "relayed" | "full" | "failed";
+export type Status = "waiting" | "connecting" | "connected" | "relayed" | "full" | "limited" | "failed";
 
 type Signal = { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit; relay?: true };
 
@@ -10,6 +10,7 @@ const ICE_SERVERS: RTCIceServer[] = [
   // Add a TURN server here for networks where devices cannot reach each other directly.
 ];
 const ROOM_FULL = 4001;
+const LIMIT_REACHED = 4002;
 // How long to wait for a direct connection before falling back to the server relay.
 const DIRECT_TIMEOUT = 8000;
 const SIGNAL_CONTEXT = "signal";
@@ -97,8 +98,14 @@ export class Connection {
     socket.onclose = ({ code }) => {
       clearInterval(ping);
       if (this.socket !== socket) return; // closed by us
-      if (this.relay) this.relay.close();
-      else if (code === ROOM_FULL) this.onstatus("full");
+      if (code === ROOM_FULL || code === LIMIT_REACHED) {
+        // Retrying would not help, so stop here.
+        this.socket = undefined;
+        const relay = this.relay;
+        this.reset();
+        relay?.close();
+        this.onstatus(code === ROOM_FULL ? "full" : "limited");
+      } else if (this.relay) this.relay.close();
       else setTimeout(() => this.socket === socket && this.start(), 2000);
     };
   }

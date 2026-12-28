@@ -2,7 +2,16 @@
   "name": "quickshare-server",
   "main": "src/index.ts",
   "compatibility_date": "2026-05-01",
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
-  "vars": { "ALLOWED_ORIGINS": "https://aleksandarm03.github.io" }
+  "durable_objects": {
+    "bindings": [
+      { "name": "ROOMS", "class_name": "Room" },
+      { "name": "QUOTAS", "class_name": "Quota" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Room"] },
+    { "tag": "v2", "new_sqlite_classes": ["Quota"] }
+  ],
+  "ratelimits": [{ "name": "CONNECTIONS", "namespace_id": "1001", "simple": { "limit": 30, "period": 60 } }],
+  "vars": { "ALLOWED_ORIGINS": "https://aleksandarm03.github.io", "DAILY_RELAY_MB": "2048" }
 }

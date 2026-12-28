@@ -23,7 +23,7 @@ p { margin: 0 0 1rem; }
 .box { margin-top: 1.5rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: 8px; text-align: center; }
 #status { margin: 0; font-weight: 600; }
 :is([data-status="connected"], [data-status="relayed"]) #status { color: var(--ok); }
-:is([data-status="failed"], [data-status="full"]) #status { color: var(--error); }
+:is([data-status="failed"], [data-status="full"], [data-status="limited"]) #status { color: var(--error); }
 .box section { margin-top: 1.25rem; }
 .box section p { margin: 0.75rem 0; color: var(--muted); font-size: 0.9375rem; }
 

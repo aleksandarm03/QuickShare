@@ -28,6 +28,14 @@ Send photos and files between a phone and a computer, straight from the browser.
 - Anyone who has the QR code or link can join, until two devices are paired. Do not share it.
 - The server accepts connections only from the origins listed in `ALLOWED_ORIGINS`.
 
+### Abuse protection
+
+- One IP address may open 30 connections per minute.
+- One IP address may send `DAILY_RELAY_MB` (2048 by default) through the server per day. Direct transfers are not limited. The count is kept until midnight UTC and then deleted.
+- A message may be at most 64 KB, and a room holds two devices.
+
+Both limits are set in `server/wrangler.jsonc`. They are approximate: the connection limit is counted per Cloudflare location, and usage is recorded in batches.
+
 ## Tech stack
 
 | Part | Technology |

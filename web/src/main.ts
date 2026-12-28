@@ -12,6 +12,7 @@ const TEXT: Record<Status, string> = {
   connected: "Connected",
   relayed: "Connected through the server, encrypted",
   full: "This code is already used by two devices. Open the site again to get a new one.",
+  limited: "Server limit reached. Try again later, or put both devices on the same Wi-Fi.",
   failed: "Couldn’t connect. Refresh the page to try again.",
 };
 
