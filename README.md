@@ -18,7 +18,7 @@ Send photos and files between a phone and a computer, straight from the browser.
 2. Both devices derive a room name and an AES key from the secret (HKDF-SHA-256).
 3. A small signaling server pairs the two devices and forwards their encrypted connection messages.
 4. Files travel over a WebRTC data channel in 60 KB chunks, each encrypted with AES-256-GCM.
-5. If no direct connection is established within 8 seconds, the same encrypted chunks are relayed through the server.
+5. If no direct connection is established within 10 seconds, the same encrypted chunks are relayed through the server.
 
 ## Security and privacy
 
@@ -73,19 +73,6 @@ Browser encryption requires HTTPS, so a local `http://192.168.x.x` address will 
 ```sh
 cloudflared tunnel --url http://localhost:5173
 ```
-
-## Deployment
-
-**Server**
-
-1. Set `ALLOWED_ORIGINS` in `server/wrangler.jsonc` to the site's origin, without a path.
-2. Run `npx -w server wrangler login`, then `npm run deploy:server`.
-
-**Web app**
-
-1. In the GitHub repository, set **Settings → Pages → Source** to **GitHub Actions**.
-2. Under **Settings → Secrets and variables → Actions → Variables**, add `VITE_SIGNAL_URL` with the server address.
-3. Push to `main`. The workflow type-checks, builds and publishes the site.
 
 ## Limitations
 
