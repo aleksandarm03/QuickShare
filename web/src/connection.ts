@@ -12,7 +12,7 @@ const ICE_SERVERS: RTCIceServer[] = [
 const ROOM_FULL = 4001;
 const LIMIT_REACHED = 4002;
 // How long to wait for a direct connection before falling back to the server relay.
-const DIRECT_TIMEOUT = 8000;
+const DIRECT_TIMEOUT = 10_000;
 const SIGNAL_CONTEXT = "signal";
 
 function signalUrl(room: string): string {
