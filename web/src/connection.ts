@@ -1,7 +1,7 @@
 import { fromBytes, seal, toBytes, unseal, type Bytes, type Session } from "./crypto";
 import { RelayChannel, type Channel } from "./relay";
 
-export type Status = "waiting" | "connecting" | "connected" | "relayed" | "full" | "limited" | "failed";
+export type Status = "waiting" | "connecting" | "connected" | "relayed" | "full" | "limited" | "replaced" | "failed";
 
 type Signal = { description?: RTCSessionDescriptionInit; candidate?: RTCIceCandidateInit; relay?: true };
 
@@ -11,6 +11,7 @@ const ICE_SERVERS: RTCIceServer[] = [
 ];
 const ROOM_FULL = 4001;
 const LIMIT_REACHED = 4002;
+const REPLACED = 4003;
 // How long to wait for a direct connection before falling back to the server relay.
 const DIRECT_TIMEOUT = 10_000;
 const SIGNAL_CONTEXT = "signal";
@@ -30,7 +31,7 @@ function queue(onError: (error: unknown) => void) {
 
 /**
  * Finds the other device through the server, then opens a direct WebRTC channel.
- * Once the channel is open the server is no longer needed and the socket is closed.
+ * The server socket stays open, so a device that comes back can connect again.
  * If a direct channel cannot be opened, encrypted packets are relayed by the server.
  */
 export class Connection {
@@ -41,17 +42,22 @@ export class Connection {
   private pc?: RTCPeerConnection;
   private relay?: RelayChannel;
   private initiator = false;
+  private direct = false;
   private relayAsked = false;
   private timer?: ReturnType<typeof setTimeout>;
   private requestRelay: () => void = () => {};
   private afterSend: (task: () => void) => void = () => {};
 
-  constructor(private session: Session) {}
+  constructor(
+    private session: Session,
+    private device: string,
+  ) {}
 
   start(): void {
+    this.closeSocket();
     this.reset();
     this.onstatus("waiting");
-    const socket = new WebSocket(signalUrl(this.session.room));
+    const socket = new WebSocket(`${signalUrl(this.session.room)}?device=${this.device}`);
     this.socket = socket;
     socket.binaryType = "arraybuffer";
 
@@ -86,8 +92,12 @@ export class Connection {
         const message = JSON.parse(data);
         if (message.type === "ready") await this.connect(message.initiator, send);
         if (message.type === "ack") this.relay?.acked(message.bytes);
-        // On a direct connection the peer leaves the server once connected; that is not a disconnect.
-        if (message.type === "left") this.relay?.close();
+        // A direct connection does not depend on the server, so it notices by itself.
+        if (message.type === "left" && !this.direct) {
+          if (this.relay) return this.relay.close();
+          this.reset();
+          this.onstatus("waiting");
+        }
         if (message.type === "signal") {
           const sealed = Uint8Array.from(atob(message.data), (c) => c.charCodeAt(0)) as Bytes;
           await this.receive(fromBytes(await unseal(this.session.key, sealed, SIGNAL_CONTEXT)), send);
@@ -98,14 +108,15 @@ export class Connection {
     socket.onclose = ({ code }) => {
       clearInterval(ping);
       if (this.socket !== socket) return; // closed by us
-      if (code === ROOM_FULL || code === LIMIT_REACHED) {
+      if (code === ROOM_FULL || code === LIMIT_REACHED || code === REPLACED) {
         // Retrying would not help, so stop here.
         this.socket = undefined;
         const relay = this.relay;
         this.reset();
         relay?.close();
-        this.onstatus(code === ROOM_FULL ? "full" : "limited");
-      } else if (this.relay) this.relay.close();
+        this.onstatus(code === ROOM_FULL ? "full" : code === REPLACED ? "replaced" : "limited");
+      } else if (this.direct) this.socket = undefined;
+      else if (this.relay) this.relay.close();
       else setTimeout(() => this.socket === socket && this.start(), 2000);
     };
   }
@@ -121,6 +132,7 @@ export class Connection {
     this.pc = undefined;
     this.relay = undefined;
     this.relayAsked = false;
+    this.direct = false;
   }
 
   private async connect(initiator: boolean, send: (signal: Signal) => void): Promise<void> {
@@ -139,7 +151,10 @@ export class Connection {
       if (!opened) return this.requestRelay();
       this.pc = undefined;
       pc.close();
-      this.start();
+      this.direct = false;
+      this.onstatus("connecting");
+      // Wait a moment: if this page was replaced, the server says so and we must not reconnect.
+      this.timer = setTimeout(() => this.start(), 1000);
     };
     pc.onconnectionstatechange = () => pc.connectionState === "failed" && lost();
 
@@ -147,8 +162,8 @@ export class Connection {
       channel.binaryType = "arraybuffer";
       channel.addEventListener("open", () => {
         opened = true;
+        this.direct = true;
         clearTimeout(this.timer);
-        this.closeSocket();
         this.onstatus("connected");
       });
       channel.addEventListener("close", lost);

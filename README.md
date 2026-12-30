@@ -32,7 +32,7 @@ Send photos and files between a phone and a computer, straight from the browser.
 
 - One IP address may open 30 connections per minute.
 - One IP address may send `DAILY_RELAY_MB` (2048 by default) through the server per day. Direct transfers are not limited. The count is kept until midnight UTC and then deleted.
-- A message may be at most 64 KB, and a room holds two devices.
+- A message may be at most 64 KB, and a room holds two devices. A browser that opens the same code again takes the place of its old page.
 
 Both limits are set in `server/wrangler.jsonc`. They are approximate: the connection limit is counted per Cloudflare location, and usage is recorded in batches.
 

@@ -18,12 +18,16 @@ const MAX_SIGNAL = 16 * 1024;
 const REPORT_EVERY = 16 * 1024 * 1024;
 const ROOM_FULL = 4001;
 const LIMIT_REACHED = 4002;
+const REPLACED = 4003;
 
 /** Kept on each socket, so it survives hibernation. */
 interface Usage {
   ip: string;
   unreported: number;
   exhausted: boolean;
+  /** Random id of the browser, so it can take over from its own old page. */
+  device: string | null;
+  replaced?: boolean;
 }
 
 const dailyLimit = (env: Env) => Number(env.DAILY_RELAY_MB || 2048) * 1024 * 1024;
@@ -69,12 +73,15 @@ export class Room extends DurableObject<Env> {
     // An address over its quota can still pair devices for a direct transfer.
     const exhausted = !(await this.quota(ip).add(0, dailyLimit(this.env)));
 
+    const device = new URL(request.url).searchParams.get("device")?.slice(0, 36) || null;
+    // A phone can leave a page without closing its connection, then open the code again.
+    if (device) this.replace(device);
     if (this.peers().length >= 2) return refuse(ROOM_FULL, "Room full");
 
     const { 0: client, 1: server } = new WebSocketPair();
     const waiting = this.peers()[0];
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ ip, unreported: 0, exhausted } satisfies Usage);
+    server.serializeAttachment({ ip, unreported: 0, exhausted, device } satisfies Usage);
 
     // When the second device arrives, the one that was waiting starts the connection.
     if (waiting) {
@@ -105,9 +112,24 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketClose(ws: WebSocket): Promise<void> {
-    for (const peer of this.peers()) if (peer !== ws) peer.send(JSON.stringify({ type: "left" }));
     const usage = ws.deserializeAttachment() as Usage;
+    // For a replaced page the other device was already told.
+    if (!usage.replaced) this.announceLeft(ws);
     if (usage.unreported) await this.quota(usage.ip).add(usage.unreported, dailyLimit(this.env));
+  }
+
+  private replace(device: string): void {
+    for (const ws of this.peers()) {
+      const usage = ws.deserializeAttachment() as Usage;
+      if (usage.device !== device) continue;
+      ws.serializeAttachment({ ...usage, replaced: true } satisfies Usage);
+      this.announceLeft(ws);
+      ws.close(REPLACED, "Opened again");
+    }
+  }
+
+  private announceLeft(gone: WebSocket): void {
+    for (const peer of this.peers()) if (peer !== gone) peer.send(JSON.stringify({ type: "left" }));
   }
 
   private quota(ip: string): DurableObjectStub<Quota> {

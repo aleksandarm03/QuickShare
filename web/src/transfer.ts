@@ -48,14 +48,17 @@ export class Transfer {
         channel.close();
       });
     });
-    channel.addEventListener("close", () => {
-      for (const item of this.awaiting.values()) this.finish(item, "error");
-      this.awaiting.clear();
-      // Process chunks that already arrived first.
-      this.receiveTail = this.receiveTail.then(() => {
-        if (this.incoming) this.finish(this.incoming.item, "error");
-        this.incoming = undefined;
-      });
+    channel.addEventListener("close", () => this.abort());
+  }
+
+  /** Marks everything unfinished as interrupted. */
+  abort(): void {
+    for (const item of this.awaiting.values()) this.finish(item, "error");
+    this.awaiting.clear();
+    // Process chunks that already arrived first.
+    this.receiveTail = this.receiveTail.then(() => {
+      if (this.incoming) this.finish(this.incoming.item, "error");
+      this.incoming = undefined;
     });
   }
 

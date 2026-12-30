@@ -13,6 +13,7 @@ const TEXT: Record<Status, string> = {
   relayed: "Connected through the server, encrypted",
   full: "This code is already used by two devices. Open the site again to get a new one.",
   limited: "Server limit reached. Try again later, or put both devices on the same Wi-Fi.",
+  replaced: "This code was opened again in another tab. Continue there, or refresh to use this one.",
   failed: "Couldn’t connect. Refresh the page to try again.",
 };
 
@@ -39,14 +40,17 @@ async function main(): Promise<void> {
     };
   }
 
-  const connection = new Connection(session);
+  const connection = new Connection(session, joined ? guestId(session.room) : crypto.randomUUID());
   connection.onstatus = (status) => {
     document.body.dataset.status = status;
     $("status").textContent = TEXT[status];
     $("pair").hidden = joined || status !== "waiting";
     const ready = status === "connected" || status === "relayed";
     $("send").hidden = !ready;
-    if (!ready) transfer = undefined;
+    if (!ready) {
+      transfer?.abort();
+      transfer = undefined;
+    }
   };
   connection.onchannel = (channel, initiator) => {
     transfer = new Transfer(channel, session.key, initiator);
@@ -60,6 +64,15 @@ async function main(): Promise<void> {
   addEventListener("beforeunload", (event) => {
     if ([...rows.keys()].some((item) => item.state === "active")) event.preventDefault();
   });
+}
+
+/** The same for every tab that opens this code, so a new tab replaces the old one. */
+function guestId(room: string): string {
+  const [savedRoom, saved] = localStorage.getItem("guest")?.split(":") ?? [];
+  if (savedRoom === room && saved) return saved;
+  const id = crypto.randomUUID();
+  localStorage.setItem("guest", `${room}:${id}`);
+  return id;
 }
 
 $<HTMLInputElement>("files").onchange = (event) => {
